@@ -7,22 +7,36 @@ const jwt = require('jsonwebtoken');
 
 const app = express();
 app.use(express.json());
+app.use(express.static("public"));
 
 mongoose.connect("mongodb://127.0.0.1:27017/Bcrypt").then(()=>console.log("database connected")).catch(err => (err.message))
 
-const authenticateToken = (req,res,next)=>{
-    const authHeader = req.headers['authorization'];
-    const token = authHeader && authHeader.split(' ')[1];
-    if (!token){
-        return res.status(401).json({ message: 'Access token required' });
+const authenticateToken = (req, res, next) => {
+
+    const authHeader = req.headers.authorization;
+
+    const token = authHeader && authHeader.split(" ")[1];
+
+    if (!token) {
+        return res.status(401).json({
+            message: "Access token required"
+        });
     }
-    jwt.verify(token,'this is my secret key',(err,user) =>{
-        if (err){
-           return res.status(403).json({ message: 'Invalid or expired token' });
+
+    jwt.verify(token, "this is my secret key", (err, user) => {
+
+        if (err) {
+            return res.status(403).json({
+                message: "Invalid or expired token"
+            });
         }
-        req.user = user
+
+        req.user = user;
+
         next();
+
     });
+
 };
 
 
@@ -62,8 +76,8 @@ app.post("/login" , async (req,res) =>{
         if (!foundUser){
             return res.status(401).json({ message: "Invalid credentials" })
         }
-
-        const salt =  await  bcrypt.genSalt(10);
+    
+        
         const ismatch = await bcrypt.compare(password, foundUser.password);
         if (!ismatch){
           return res.status(401).json({ message: "Invalid password" })
@@ -75,7 +89,7 @@ app.post("/login" , async (req,res) =>{
             token,
             user:{
                 id : foundUser._id,
-                userrname: foundUser.username,
+                username: foundUser.username,
                 email: foundUser.email
             }
         });
@@ -106,7 +120,7 @@ app.post("/create_task", authenticateToken , async (req,res) => {
 
 app.get('/todos', authenticateToken, async (req, res) => {
     try {
-        const todos = await ToDo.find({ userId: req.user.userId }).sort({ createdAt: -1 }); 
+        const todos = await Todo.find({ userId: req.user.id }).sort({ createdAt: -1 }); 
         return res.status(200).json({
             message: 'Todos fetched successfully',
             todos
@@ -121,7 +135,7 @@ app.put('/todo/:id', authenticateToken, async (req, res) => {
     try {
         const { id } = req.params;
         const { title, description } = req.body;
-        const todo = await ToDo.findOne({ _id: id, userId: req.user.userId });
+        const todo = await Todo.findOne({ _id: id, userId: req.user.id });
         if (!todo) {
             return res.status(404).json({ 'message': 'Todo not found or access denied' });
         }
@@ -133,23 +147,25 @@ app.put('/todo/:id', authenticateToken, async (req, res) => {
             todo
         });
     } catch (err) {
-        console.log(er.message);
-        return res.status(500).json({ 'message': 'Server Error' });
+        console.log(err.message);
+        
     }
 });
+
+
 app.delete('/todo/:id', authenticateToken, async (req, res) => {
-    try{
-        const{id}=req.params;
-        const todo=await ToDo.findOneDelete({_id:id,userId:req.user.userId});
+    try {
+        const {id}= req.params;
+        const todo = await ToDo.findOneAndDelete({_id:id, userId: req.user.id})
         if(!todo){
-            return res.status(404).json({'message':'Todo not found or access denied'});
+            return res.json({'message':'todo not found'})
         }
         return res.json({
-            message:'Todo deleted successfully',
+            message:'todo deleted successfully',
+            todo
         });
-    } catch (err) {
+    }catch (err) {
         console.log(err.message);
-        return res.status(500).json({ 'message': 'Server Error' });
     }
 });
 
